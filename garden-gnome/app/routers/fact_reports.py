@@ -48,14 +48,13 @@ logger = logging.getLogger("plantadvocate.fact_reports")
 #: How many reports one account may file in a rolling day. The per-client
 #: rate limit (FACT_REPORT_LIMIT) is kept in memory and keyed by network
 #: address; this one is counted in the database, so it holds across restarts
-#: and across addresses. Nobody reading species pages finds twenty wrong
-#: facts in a day.
+#: and across addresses. Twenty is far more than one reader should need.
 MAX_REPORTS_PER_ACCOUNT_PER_DAY = 20
 REPORT_WINDOW = timedelta(days=1)
 
-#: Every report route answers only a signed-in caller, as the species routes
-#: do: a report is filed from a species page, and the app shows those only
-#: after sign-in.
+#: Filing a report needs a signed-in caller, as every species route does: a
+#: report is filed from a species page, and the app shows those only after
+#: sign-in.
 router = APIRouter(prefix="/species", tags=["fact reports"])
 
 #: The operator's reading list (see census.require_operator): 404 while no

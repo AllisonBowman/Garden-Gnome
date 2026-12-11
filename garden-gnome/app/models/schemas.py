@@ -1047,6 +1047,12 @@ class FactReportCreate(SQLModel):
         value = (value or "").strip()
         return value or None
 
+    @field_validator("note", mode="before")
+    @classmethod
+    def _null_is_empty(cls, value):
+        """A client that sends `null` for no note means no note."""
+        return "" if value is None else value
+
     @field_validator("note")
     @classmethod
     def _trimmed(cls, value: str) -> str:

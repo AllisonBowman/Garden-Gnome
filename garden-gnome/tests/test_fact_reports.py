@@ -232,7 +232,10 @@ def test_a_report_must_say_something(fr):
                  {"claimed_value": "", "note": ""}):
         r = fr.report(field="light_need", **body)
         assert r.status_code == 422, (body, r.text)
-    assert fr.report(field="light_need", claimed_value="bright").status_code == 201
+    assert fr.report(field="light_need", claimed_value=None, note=None
+                     ).status_code == 422
+    assert fr.report(field="light_need", claimed_value="bright", note=None
+                     ).status_code == 201
     assert fr.report(field="light_need", note="it scorched in a south window"
                      ).status_code == 201
     claimed = [(row.claimed_value, row.note) for row in fr.rows()]
