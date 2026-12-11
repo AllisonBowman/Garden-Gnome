@@ -995,3 +995,95 @@ class VitalsOut(_Shape):
     #: Whether this server can add a property (SITE_PROFILE_ENABLED), so
     #: Home offers "Add your land" only where it leads somewhere.
     can_add_land: bool = False
+
+
+# --- Fact reports ---
+#
+# "Report a fact" as a record rather than an email (app/routers/fact_reports.py).
+# A report is a reader's lead, never a Claim: nothing here is parsed into a
+# field's type or written to the catalog.
+
+#: What a report may be about when no single field holds it: a care
+#: schedule, a source link, a sentence that spans several facts.
+FACT_REPORT_OTHER = "other"
+#: SpeciesRead's bookkeeping, which describes the record rather than the
+#: plant: there is no fact in it for a reader to dispute.
+_NOT_A_FACT = frozenset({
+    "id", "care_data_status", "care_provenance", "humidity_sourced"})
+#: The fields a report may name: every fact a species page is built from,
+#: under the name the client already has for it (SpeciesRead, the same
+#: names CareSourceRead.fields uses), plus FACT_REPORT_OTHER. A server-only
+#: field is not on SpeciesRead, so it cannot be named here either (ADR 0003).
+REPORTABLE_FIELDS = frozenset(
+    set(SpeciesRead.model_fields) - _NOT_A_FACT | {FACT_REPORT_OTHER})
+#: Long enough for any value the page shows, said in words.
+MAX_CLAIMED_VALUE = 200
+#: The length the email report allowed for what the page said; ample for
+#: which fact, why, and a link to where the reader read otherwise.
+MAX_REPORT_NOTE = 1000
+
+
+class FactReportCreate(SQLModel):
+    """What a reader sends: which field, what they believe it should say,
+    and why. At least one of `claimed_value` and `note` must say something,
+    so every report gives the operator something to check. Both are kept as
+    the reader typed them (trimmed), never read as a value of the field."""
+    field: str = Field(max_length=64)
+    claimed_value: Optional[str] = Field(default=None, max_length=MAX_CLAIMED_VALUE)
+    note: str = Field(default="", max_length=MAX_REPORT_NOTE)
+
+    @field_validator("field")
+    @classmethod
+    def _a_field_the_page_shows(cls, value: str) -> str:
+        if value not in REPORTABLE_FIELDS:
+            raise ValueError(
+                "not a field a species page shows; use 'other' and say which "
+                "fact in the note")
+        return value
+
+    @field_validator("claimed_value")
+    @classmethod
+    def _blank_is_absent(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _null_is_empty(cls, value):
+        """A client that sends `null` for no note means no note."""
+        return "" if value is None else value
+
+    @field_validator("note")
+    @classmethod
+    def _trimmed(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def _says_something(self):
+        if self.claimed_value is None and not self.note:
+            raise ValueError(
+                "say what the fact should be, or why it looks wrong")
+        return self
+
+
+class FactReportReceipt(SQLModel):
+    """What the reader gets back: that the report landed, and under which
+    number. Their own words are not repeated."""
+    id: int
+    species_id: int
+    field: str
+    created_at: datetime
+
+
+class FactReportRead(SQLModel):
+    """A report as the operator reads it. No account: checking a fact
+    against its sources does not need to know who asked."""
+    id: int
+    species_id: int
+    scientific_name: str
+    field: str
+    harm_capable: bool
+    shown_value: Optional[Any] = None
+    claimed_value: Optional[str] = None
+    note: str = ""
+    created_at: datetime

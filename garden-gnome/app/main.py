@@ -25,6 +25,7 @@ from app.data.seed import seed_default_growing_area  # noqa: E402
 from app.rate_limit import limiter  # noqa: E402
 from app.routers import ai, auth, species, plants, growing_areas, census  # noqa: E402
 from app.routers import properties  # noqa: E402
+from app.routers import fact_reports  # noqa: E402
 from app.services.vision import vision_status  # noqa: E402
 
 
@@ -170,6 +171,8 @@ app.include_router(plants.router)
 app.include_router(growing_areas.router)
 app.include_router(growing_areas.legacy_router)
 app.include_router(census.router)
+app.include_router(fact_reports.router)
+app.include_router(fact_reports.operator_router)
 # Land stewardship (1.2.0). Every route here answers 404 while its feature
 # flag is off (app.config: SITE_PROFILE_ENABLED, SEASON_PLAN_ENABLED).
 app.include_router(properties.router)

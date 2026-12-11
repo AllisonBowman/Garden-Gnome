@@ -62,6 +62,14 @@ status.
 Which pipeline produced a Species record. Says nothing about whether the values
 are backed by evidence.
 
+**Fact report**:
+A reader's statement that a fact on a species page is wrong, with what they
+believe it should say. A lead, never a Claim: it has no Authority, nothing
+resolves it, and it changes nothing the app says until someone researches the
+value and cites it — on a Harm-capable field as on any other.
+_Avoid_: correction, which in this codebase is an owner's override of a site
+value.
+
 ### Care
 
 **Check**:
