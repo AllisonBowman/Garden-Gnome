@@ -10,8 +10,11 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   fetchGrowingArea, fetchGrowingAreaWeather, updateGrowingArea,
-  fetchCandidatePage, fetchMisfits,
+  fetchCandidatePage, fetchMisfits, fetchIndoorClimate, GrowingAreaIndoor,
 } from '../api/growingAreas';
+import IndoorClimateCard from '../components/IndoorClimateCard';
+import IndoorClimateSetup from '../components/IndoorClimateSetup';
+import { setupSummary } from '../growingAreas/indoorClimate';
 import { WeatherDay } from '../types';
 import {
   conditionText, weekday, exposureSummary, translateWeather,
@@ -162,6 +165,34 @@ export default function GrowingAreaDetailScreen() {
     ),
   });
 
+  // Indoor climate: how the space is kept, and what that means for its
+  // plants. Fetched only for an indoor area; the server answers
+  // `applies: false` for an outdoor one anyway.
+  const isIndoor = env?.temp_exposure === 'indoor';
+  const {
+    data: indoorClimate, isLoading: indoorLoading, isError: indoorFailed,
+    refetch: refetchIndoor,
+  } = useQuery({
+    queryKey: ['growingAreaIndoorClimate', growingAreaId],
+    queryFn: () => fetchIndoorClimate(growingAreaId),
+    enabled: isIndoor,
+    staleTime: 30 * 60 * 1000,
+  });
+  const [indoorSetupOpen, setIndoorSetupOpen] = useState(false);
+  const saveIndoor = useMutation({
+    mutationFn: (patch: GrowingAreaIndoor) => updateGrowingArea(growingAreaId, patch),
+    onSuccess: () => {
+      setIndoorSetupOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['growingArea', growingAreaId] });
+      queryClient.invalidateQueries({ queryKey: ['growingAreaIndoorClimate', growingAreaId] });
+      queryClient.invalidateQueries({ queryKey: ['growingAreas'] });
+    },
+    onError: () => Alert.alert(
+      'Could not save how this space is kept',
+      'PlantAdvocate could not reach the server. Check your connection and try again.',
+    ),
+  });
+
   // The area stays on screen when a later refresh fails (with a line saying
   // so); the card is for an area that never loaded, and says why.
   const view = loadView(env !== undefined, isError);
@@ -297,6 +328,28 @@ export default function GrowingAreaDetailScreen() {
           ) : null}
         </Card.Content>
       </Card>
+
+      {/* Indoor climate — right under the space it describes, and only for
+          an indoor one. */}
+      {isIndoor ? (
+        <>
+          <IndoorClimateCard
+            climate={indoorClimate}
+            loading={indoorLoading}
+            failed={indoorFailed}
+            onRetry={() => refetchIndoor()}
+            summary={setupSummary(env)}
+            onEdit={() => setIndoorSetupOpen(true)}
+          />
+          <IndoorClimateSetup
+            visible={indoorSetupOpen}
+            area={env}
+            saving={saveIndoor.isPending}
+            onDismiss={() => setIndoorSetupOpen(false)}
+            onSave={(patch) => saveIndoor.mutate(patch)}
+          />
+        </>
+      ) : null}
 
       {/* Needs addressing — the specific ways a plant here doesn't suit the
           space. First card on the screen: it is the one thing on this page

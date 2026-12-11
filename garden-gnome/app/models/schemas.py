@@ -10,6 +10,7 @@ from app.models.models import (
     ReviewStatus, SpeciesSource, Shelter, TempExposure, SunExposure,
     CareDataStatus, FertilizeStrength, HumidityNeed, OutdoorSunExposure,
     SoilBase, SoilDrainage, WaterRegime, GrowingSurface, GrowingGoal,
+    IndoorSetting, IndoorUse, HeatSource, WindowFacing,
 )
 
 
@@ -77,6 +78,14 @@ class GrowingAreaCreate(SQLModel):
     headroom_in: Optional[float] = None
     soil_depth_in: Optional[float] = None
     goals: Optional[list[GrowingGoal]] = None
+    indoor_setting: Optional[IndoorSetting] = None
+    indoor_use: Optional[IndoorUse] = None
+    heat_source: Optional[HeatSource] = None
+    day_temp_f: Optional[int] = Field(default=None, ge=28, le=95)
+    night_temp_f: Optional[int] = Field(default=None, ge=28, le=95)
+    humidifier: Optional[bool] = None
+    humidifier_target_pct: Optional[int] = Field(default=None, ge=10, le=90)
+    window_facing: Optional[WindowFacing] = None
 
 
 class GrowingAreaPatch(SQLModel):
@@ -95,6 +104,14 @@ class GrowingAreaPatch(SQLModel):
     headroom_in: Optional[float] = None
     soil_depth_in: Optional[float] = None
     goals: Optional[list[GrowingGoal]] = None
+    indoor_setting: Optional[IndoorSetting] = None
+    indoor_use: Optional[IndoorUse] = None
+    heat_source: Optional[HeatSource] = None
+    day_temp_f: Optional[int] = Field(default=None, ge=28, le=95)
+    night_temp_f: Optional[int] = Field(default=None, ge=28, le=95)
+    humidifier: Optional[bool] = None
+    humidifier_target_pct: Optional[int] = Field(default=None, ge=10, le=90)
+    window_facing: Optional[WindowFacing] = None
 
 
 class GrowingAreaRead(SQLModel):
@@ -115,6 +132,14 @@ class GrowingAreaRead(SQLModel):
     headroom_in: Optional[float]
     soil_depth_in: Optional[float]
     goals: Optional[list[GrowingGoal]]
+    indoor_setting: Optional[IndoorSetting] = None
+    indoor_use: Optional[IndoorUse] = None
+    heat_source: Optional[HeatSource] = None
+    day_temp_f: Optional[int] = None
+    night_temp_f: Optional[int] = None
+    humidifier: Optional[bool] = None
+    humidifier_target_pct: Optional[int] = None
+    window_facing: Optional[WindowFacing] = None
     created_at: datetime
     plant_count: int = 0  # computed in the router, not stored
 

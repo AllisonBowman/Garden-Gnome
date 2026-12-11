@@ -209,6 +209,14 @@ export type GrowingSurface =
 /** What the gardener wants out of the space. Mirrors GrowingGoal. */
 export type GrowingGoal = 'edible' | 'low_upkeep' | 'pollinators';
 
+/** Indoor climate vocabularies. Mirror the server enums of the same names. */
+export type IndoorSetting = 'living_space' | 'cool_room' | 'dormant_storage';
+export type IndoorUse = 'year_round' | 'winter_only';
+export type HeatSource =
+  | 'forced_air' | 'radiator' | 'baseboard' | 'radiant_floor'
+  | 'heat_pump' | 'wood_stove' | 'space_heater' | 'unheated';
+export type WindowFacing = 'north' | 'east' | 'south' | 'west' | 'none';
+
 export interface GrowingArea {
   id: number;
   uuid: string;
@@ -230,6 +238,17 @@ export interface GrowingArea {
   headroom_in?: number | null;
   soil_depth_in?: number | null;
   goals?: GrowingGoal[] | null;
+  // Indoor climate: how an indoor space is kept. All absent from a server
+  // that predates them, and null where the owner has not said — never a
+  // guessed thermostat (services/indoor_climate.py).
+  indoor_setting?: IndoorSetting | null;
+  indoor_use?: IndoorUse | null;
+  heat_source?: HeatSource | null;
+  day_temp_f?: number | null;
+  night_temp_f?: number | null;
+  humidifier?: boolean | null;
+  humidifier_target_pct?: number | null;
+  window_facing?: WindowFacing | null;
   created_at: string;
   plant_count: number;
 }

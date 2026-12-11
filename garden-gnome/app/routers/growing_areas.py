@@ -11,12 +11,14 @@ from sqlmodel import Session, select
 
 from app.db.database import get_session
 from app.deps import get_current_user
-from app.models.models import GrowingArea, Plant, Species, StewardshipRecord, User
+from app.models.models import (
+    GrowingArea, Plant, Species, StewardshipRecord, TempExposure, User,
+)
 from app.models.schemas import (
     GrowingAreaCreate, GrowingAreaPatch, GrowingAreaRead,
     FitFindingRead, CandidateRead, PlantMisfitRead, SpeciesFitRead,
 )
-from app.services import fit
+from app.services import fit, indoor_climate
 from app.services.toxicity import hazard_line, safety_of
 from app.services.weather import fetch_weather
 
@@ -105,6 +107,46 @@ async def get_growing_area_weather(
             "weather": None,
         }
     return {"available": True, "detail": "ok", "weather": weather}
+
+
+@_routes.get("/{area_id}/indoor-climate")
+async def get_growing_area_indoor_climate(
+    area_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """How this indoor space is likely to feel to the plants in it: its
+    temperature as the owner keeps it, an estimate of its humidity from the
+    weather outside (services/indoor_climate.py), placement advice for its
+    heat and window, and, for a space that only takes plants for winter,
+    when they typically come in and go back out.
+
+    `applies: false` for an outdoor area. An area whose owner has not said
+    how it is kept answers `configured: false` with the fields still
+    `missing`, never with a guessed thermostat. Weather and frost normals
+    are enhancements: without them the estimate says what it lacks."""
+    area = _owned(area_id, user, session)
+    if area.temp_exposure != TempExposure.indoor:
+        return {"applies": False}
+    weather = normals = None
+    if area.lat is not None and area.lng is not None:
+        weather = await fetch_weather(area.lat, area.lng)
+        from app.services.season.normals import frost_normals
+        try:
+            normals = frost_normals(area.lat, area.lng)
+        except Exception:  # normals are a nicety; a bad station file is not a 500
+            normals = None
+    plants = session.exec(
+        select(Plant)
+        .where(Plant.growing_area_id == area.id)
+        .where(Plant.user_id == user.id)
+    ).all()
+    pairs = []
+    for plant in plants:
+        species = session.get(Species, plant.species_id)
+        if species is not None:
+            pairs.append((plant, species))
+    return indoor_climate.assess(area, weather, normals, pairs)
 
 
 @_routes.patch("/{area_id}", response_model=GrowingAreaRead)
