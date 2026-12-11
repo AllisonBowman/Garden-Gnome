@@ -23,6 +23,8 @@ import { readingTiles } from '../land/readingTiles';
 import { MapChipKey, chosenChip, mapChips } from '../land/mapLayers';
 import { IMAGERY_STALE_MS, landMapState, layersRefetchEvery } from '../home/landMap';
 import { orderSpaces, spaceLine, spacesFromAreas } from '../home/spaces';
+import { controlA11yLabel, controlRows } from '../home/controls';
+import { getSeasonalAlertsPref } from '../notifications/reminders';
 import { EVENT_STATUS_WORDS, profileProgressLine, seasonAhead } from '../home/season';
 import ExplainedBlock from '../components/ExplainedBlock';
 import ForecastBars from '../components/ForecastBars';
@@ -74,6 +76,14 @@ export default function HomeScreen() {
   const property = vitals?.property ?? null;
 
   const care = useCareTasks();
+
+  // The alerts switch lives on this phone (Settings); Home only reads it, to
+  // show what is on. A failed read leaves the row out rather than guessing.
+  const alertsQ = useQuery({
+    queryKey: ['seasonalAlertsPref'],
+    queryFn: getSeasonalAlertsPref,
+    staleTime: 0,
+  });
 
   const profileQ = useQuery({
     queryKey: SITE_QUERY_KEYS.siteProfile(property?.id ?? -1),
@@ -151,6 +161,7 @@ export default function HomeScreen() {
     layers: { hasData: layersQ.data !== undefined, isError: layersQ.isError },
   });
   const forecastDays = legacy ? [] : (vitals?.forecast?.days ?? []);
+  const controls = controlRows({ form, vitals, alertsOn: alertsQ.data ?? null });
   const ahead = seasonAhead(vitals?.season_ahead ?? []);
   const season = seasonCard(vitals?.cards ?? []);
   const progress = profileProgressLine(profileQ.data?.status ?? property?.profile_status);
@@ -237,6 +248,33 @@ export default function HomeScreen() {
 
       <Text style={styles.headline} accessibilityRole="header">{headline}</Text>
       {property ? <Text style={styles.place}>{placeLine(property)}</Text> : null}
+
+      {/* ── What this report uses: settings forward, high contrast ── */}
+      {controls.length > 0 ? (
+        <View style={styles.controls} accessibilityLabel="What this report uses">
+          <Text style={styles.controlsTitle}>What this report uses</Text>
+          {controls.map((c) => (
+            <Pressable
+              key={c.key}
+              onPress={() => (navigation.navigate as (name: ScreenName) => void)(c.target)}
+              accessibilityRole="button"
+              accessibilityLabel={controlA11yLabel(c)}
+              style={styles.controlRow}
+            >
+              <View style={styles.rowText}>
+                <Text style={styles.controlLabel}>{c.label}</Text>
+                <Text style={styles.controlLine}>{c.line}</Text>
+              </View>
+              <Text style={[styles.controlState, c.state === 'on' && styles.controlStateOn]}>{c.stateWord}</Text>
+            </Pressable>
+          ))}
+          <Button mode="text" compact onPress={() => navigation.navigate('Settings')}
+            textColor={palette.btnInk} style={styles.controlsMore}
+            accessibilityLabel="All settings">
+            All settings
+          </Button>
+        </View>
+      ) : null}
 
       {/* ── Weather vitals ── */}
       {(cards.length > 0 || forecastDays.length > 0) && (
@@ -546,4 +584,19 @@ const makeStyles = (p: Palette, f: Fonts) => StyleSheet.create({
   addLandBody: { color: p.sub, lineHeight: 20 },
   addLandBtn: { alignSelf: 'flex-start', marginTop: 12, borderRadius: 8 },
   links: { flexDirection: 'row', justifyContent: 'center', marginTop: 24, gap: 8 },
+  // High contrast on purpose: the accent as a solid band with the button ink on it.
+  controls: { marginTop: 14, backgroundColor: p.btn, borderRadius: 14, padding: 14 },
+  controlsTitle: { color: p.btnInk, fontFamily: f.label, fontSize: 12, letterSpacing: 0.6, marginBottom: 4 },
+  controlRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 6,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.btnInk,
+  },
+  controlLabel: { color: p.btnInk, fontSize: 16, fontWeight: '700' },
+  controlLine: { color: p.btnInk, fontSize: 13, lineHeight: 18 },
+  controlState: {
+    color: p.btnInk, borderColor: p.btnInk, borderWidth: 1.5, borderRadius: 999,
+    paddingHorizontal: 10, paddingVertical: 3, fontSize: 13, fontWeight: '700',
+  },
+  controlStateOn: { backgroundColor: p.btnInk, color: p.btn },
+  controlsMore: { alignSelf: 'flex-end', marginTop: 2 },
 });
