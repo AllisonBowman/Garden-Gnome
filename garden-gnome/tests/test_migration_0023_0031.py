@@ -109,7 +109,9 @@ def _seed_production_shape(conn) -> None:
 def test_one_head_and_the_overhaul_starts_at_0023():
     script = ScriptDirectory.from_config(_config("sqlite://"))
     heads = script.get_heads()
-    assert heads == [REVISIONS[-1]], f"more than one Alembic head: {heads}"
+    # One head; later migrations (0032 on) build on this chain, so the head
+    # itself is pinned by the newest migration's own test.
+    assert len(heads) == 1, f"more than one Alembic head: {heads}"
     chain = [script.get_revision(r) for r in REVISIONS]
     assert chain[0].down_revision == BEFORE
     for previous, rev in zip(chain, chain[1:]):
@@ -128,7 +130,7 @@ def test_upgrade_from_0022_and_back_keeps_every_existing_row(tmp_path: Path,
     before = _snapshot(conn)
     conn.close()
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, REVISIONS[-1])
     conn = sqlite3.connect(db)
     assert NEW_TABLES <= _tables(conn)
     assert ZONE_COLUMNS <= _area_columns(conn)
@@ -170,7 +172,7 @@ def test_upgrade_from_0022_and_back_keeps_every_existing_row(tmp_path: Path,
     assert any(r[2] == "growingarea" for r in links)
     conn.close()
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, REVISIONS[-1])
 
 
 def test_each_step_goes_down_and_up_again(tmp_path: Path, monkeypatch):
@@ -178,15 +180,15 @@ def test_each_step_goes_down_and_up_again(tmp_path: Path, monkeypatch):
     url = f"sqlite:///{db.as_posix()}"
     monkeypatch.setenv("DATABASE_URL", url)
     cfg = _config(url)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, REVISIONS[-1])
     for previous in reversed([BEFORE] + REVISIONS[:-1]):
         command.downgrade(cfg, previous)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, REVISIONS[-1])
     for rev in reversed(REVISIONS):
         command.downgrade(cfg, "-1")
         command.upgrade(cfg, "+1")
         command.downgrade(cfg, "-1")
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, REVISIONS[-1])
 
 
 def test_models_match_the_migrations(tmp_path: Path, monkeypatch):

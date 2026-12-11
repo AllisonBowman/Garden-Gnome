@@ -1,7 +1,7 @@
 import { apiClient } from './client';
 import {
   GrowingArea, GrowingAreaType, Shelter, TempExposure, SunExposure, Weather,
-  GrowingSurface, GrowingGoal,
+  GrowingSurface, GrowingGoal, IndoorSetting, IndoorUse, HeatSource, WindowFacing,
 } from '../types';
 import { totalCount } from '../growingAreas/ranking';
 
@@ -22,6 +22,20 @@ export interface GrowingAreaRealEstate {
   headroom_in?: number;
   soil_depth_in?: number;
   goals?: GrowingGoal[];
+}
+
+/** How an indoor space is kept. Optional and never defaulted on the way out,
+ *  for the reason the real estate isn't: a thermostat nobody set would land
+ *  on the server as the owner's word. */
+export interface GrowingAreaIndoor {
+  indoor_setting?: IndoorSetting | null;
+  indoor_use?: IndoorUse | null;
+  heat_source?: HeatSource | null;
+  day_temp_f?: number | null;
+  night_temp_f?: number | null;
+  humidifier?: boolean | null;
+  humidifier_target_pct?: number | null;
+  window_facing?: WindowFacing | null;
 }
 
 export async function fetchGrowingAreas(): Promise<GrowingArea[]> {
@@ -72,7 +86,7 @@ export async function updateGrowingArea(
     country: string;
     lat: number;
     lng: number;
-  } & GrowingAreaClimate & GrowingAreaRealEstate>,
+  } & GrowingAreaClimate & GrowingAreaRealEstate & GrowingAreaIndoor>,
 ): Promise<GrowingArea> {
   const client = await apiClient();
   const { data } = await client.patch<GrowingArea>(`/growing-areas/${id}`, patch);
@@ -184,5 +198,64 @@ export async function fetchSpeciesFit(
   const client = await apiClient();
   const { data } = await client.get<SpeciesFit>(
     `/growing-areas/${areaId}/fit/${speciesId}`);
+  return data;
+}
+
+// --- Indoor climate --------------------------------------------------------
+
+export interface SourceRef { name: string; detail: string; url: string }
+
+export interface HumidityRange { low: number; mid: number; high: number }
+
+export interface IndoorPlantNote {
+  axis: 'night' | 'day' | 'cold' | 'humidity' | 'rest' | 'light';
+  verdict: 'fits' | 'misfits' | 'unknown' | 'note';
+  /** Already carries the genus label where it applies. Render as-is. */
+  sentence: string;
+  authorities: string[];
+  borrowed: boolean;
+}
+
+export interface IndoorStep { text: string; source: SourceRef }
+
+/** GET /growing-areas/:id/indoor-climate. `applies: false` for an outdoor
+ *  area, and nothing else is sent. */
+export interface IndoorClimate {
+  applies: boolean;
+  configured?: boolean;
+  missing?: string[];
+  setting?: IndoorSetting | null;
+  use?: IndoorUse | null;
+  temperature?: { day_f: number | null; night_f: number | null };
+  humidity?: {
+    available: boolean;
+    basis: 'humidifier' | 'dwelling_model' | 'outdoor_air_warmed' | null;
+    day?: HumidityRange;
+    night?: HumidityRange;
+    line: string;
+    outdoor?: { temp_f: number; humidity_pct: number; daily_mean_f: number };
+    band: 'dry' | 'dryish' | 'comfortable' | 'humid' | null;
+    sources: SourceRef[];
+  };
+  heat?: { source: HeatSource | null; line: string | null; general: string; sources: SourceRef[] };
+  light?: { facing: WindowFacing | null; line: string | null; winter_hours?: number; summer_hours?: number };
+  storage?: { range_f: [number, number]; line: string; in_range: boolean | null; source: SourceRef } | null;
+  seasonal?: {
+    move_in_threshold_f: number;
+    move_in_text: string | null;
+    move_out_text: string | null;
+    forecast_cold: { date: string; low_f: number } | null;
+    first_in: { name: string; chill_damage_f: number } | null;
+    steps: IndoorStep[];
+    sources: SourceRef[];
+  } | null;
+  plants?: { plant_id: number; name: string; species: string; notes: IndoorPlantNote[] }[];
+  headline?: string;
+  winter_care?: IndoorStep[];
+}
+
+export async function fetchIndoorClimate(id: number): Promise<IndoorClimate> {
+  const client = await apiClient();
+  const { data } = await client.get<IndoorClimate>(`/growing-areas/${id}/indoor-climate`);
   return data;
 }

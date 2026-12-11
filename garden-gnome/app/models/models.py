@@ -158,6 +158,50 @@ class SunExposure(str, Enum):
     shade = "shade"              # under 3 hours of direct sun
 
 
+# --- Indoor climate (0032) -------------------------------------------------
+# How an indoor space is kept, so its temperature and winter humidity can be
+# estimated instead of assumed "stable". New vocabularies in new enums: the
+# three above are frozen for the 1.1.x client (PLAN.md D20). Every column that
+# uses these is nullable -- an unset value is "nobody has said", and the
+# estimate says so rather than inventing a thermostat.
+
+class IndoorSetting(str, Enum):
+    """What kind of indoor space it is, which decides which model applies."""
+    living_space = "living_space"        # heated rooms people live in
+    cool_room = "cool_room"              # sunroom, enclosed porch, cool spare room
+    dormant_storage = "dormant_storage"  # garage, cellar: dark, cool, near freezing
+
+
+class IndoorUse(str, Enum):
+    """Who lives here: plants that stay all year, or outdoor plants wintering."""
+    year_round = "year_round"
+    winter_only = "winter_only"
+
+
+class HeatSource(str, Enum):
+    """How the space is heated. Changes where a plant can safely stand more
+    than it changes the room's average: hot dry air from a register or a
+    stove reaches a plant beside it, not the plant across the room."""
+    forced_air = "forced_air"
+    radiator = "radiator"
+    baseboard = "baseboard"
+    radiant_floor = "radiant_floor"
+    heat_pump = "heat_pump"
+    wood_stove = "wood_stove"
+    space_heater = "space_heater"
+    unheated = "unheated"
+
+
+class WindowFacing(str, Enum):
+    """The main window's direction -- the single biggest thing about indoor
+    light in winter, and the one a person can answer without a meter."""
+    north = "north"
+    east = "east"
+    south = "south"
+    west = "west"
+    none = "none"
+
+
 # --- Land stewardship (PLAN.md section 5) -----------------------------------
 # New vocabularies live in new enums. The ones the 1.1.x client reads above
 # are frozen (PLAN.md D20).
@@ -700,6 +744,18 @@ class GrowingArea(SQLModel, table=True):
     soil_depth_in: Optional[float] = None
     goals: Optional[list[str]] = Field(
         default=None, sa_column=Column(JSON, nullable=True))
+
+    # Indoor climate (0032). Read only when `temp_exposure` is indoor. All
+    # nullable and none defaulted: a thermostat nobody set is not 70°F, and
+    # `humidifier` distinguishes "no humidifier" (False) from "never asked".
+    indoor_setting: Optional[IndoorSetting] = None
+    indoor_use: Optional[IndoorUse] = None
+    heat_source: Optional[HeatSource] = None
+    day_temp_f: Optional[int] = None
+    night_temp_f: Optional[int] = None
+    humidifier: Optional[bool] = None
+    humidifier_target_pct: Optional[int] = None
+    window_facing: Optional[WindowFacing] = None
 
     created_at: datetime = _utc_naive(default_factory=datetime.utcnow)
 
