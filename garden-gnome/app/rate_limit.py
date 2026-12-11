@@ -23,6 +23,10 @@ TOKEN_LIMIT = os.getenv("RATE_LIMIT_TOKEN", "30/minute")
 # property, a refresh, an aerial image for a block): each costs about 20
 # outbound requests and half a megabyte of cache, so one caller gets a few.
 SITE_BUILD_LIMIT = os.getenv("RATE_LIMIT_SITE_BUILD", "10/minute;60/hour")
+# "Report a fact" (routers/fact_reports.py): a reader finds a wrong fact now
+# and then, not ten a minute. Each account is also held to a daily count in
+# the database, which this per-client budget does not replace.
+FACT_REPORT_LIMIT = os.getenv("RATE_LIMIT_FACT_REPORT", "10/minute;60/hour")
 
 #: Set by Fly's edge proxy on every request it forwards: the address the
 #: request actually came from. Fly overwrites any value a client sends, and

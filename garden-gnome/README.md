@@ -209,6 +209,9 @@ app/
     plants.py        # plant CRUD + care logs + advice + photo diagnosis
     growing_areas.py # per-user growing areas (/environments still answers, deprecated)
     census.py        # opt-in census summary; operator-only export/sync
+    fact_reports.py  # POST /species/{id}/fact-reports: a reader's report that a
+                     # fact looks wrong, kept for the operator (GET /fact-reports,
+                     # operator-only); never a claim, never changes the catalog
     ai.py            # GET /ai/status: which backends are live
     auth.py          # sign-in (apple/google), refresh, logout, /me, DELETE /me
   services/

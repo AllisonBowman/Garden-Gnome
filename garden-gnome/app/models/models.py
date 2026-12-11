@@ -976,6 +976,38 @@ class StewardshipRecord(SQLModel, table=True):
     plant: Optional[Plant] = Relationship(back_populates="stewardship_records")
 
 
+class FactReport(SQLModel, table=True):
+    """A reader's report that a fact on a species page looks wrong.
+
+    Not evidence. A report is never a Claim, and it is deliberately not one
+    of CATALOG_ROWS: no resolver, recompute or sync reads it, and filing one
+    changes nothing the app says. It is a lead for the operator to research
+    and cite like any other value (routers/fact_reports.py).
+
+    `shown_value` is what the client was being served for the field when the
+    report came in (from SpeciesRead, so never a server-only passage,
+    ADR 0003), and `scientific_name` the species as it was then, so the
+    report still says what was disputed after the catalog changes.
+    `harm_capable` marks a report that disputes a harm-capable value
+    (resolve.HARM_CAPABLE, or the sentence a page shows for one), for
+    triage only.
+    `user_id` is kept so the account's reports are deleted with it
+    (auth.delete_me) and so one account cannot flood the table; neither it
+    nor `species_id` carries a database foreign key, the same rule as the
+    land tables (PLAN.md D3)."""
+    __tablename__ = "fact_report"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: str = Field(index=True)
+    species_id: int = Field(index=True)
+    scientific_name: str
+    field: str
+    harm_capable: bool = False
+    shown_value: Optional[Any] = Field(default=None, sa_column=Column(JSON, nullable=True))
+    claimed_value: Optional[str] = None
+    note: str = ""
+    created_at: datetime = _utc_naive(default_factory=datetime.utcnow)
+
+
 # --- the catalog's generation ------------------------------------------------
 #
 # Two caches are built from the catalog once and reused across requests: the

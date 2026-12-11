@@ -109,7 +109,9 @@ def _seed_production_shape(conn) -> None:
 def test_one_head_and_the_overhaul_starts_at_0023():
     script = ScriptDirectory.from_config(_config("sqlite://"))
     heads = script.get_heads()
-    assert heads == [REVISIONS[-1]], f"more than one Alembic head: {heads}"
+    assert len(heads) == 1, f"more than one Alembic head: {heads}"
+    # Later migrations build on the overhaul's last step, never beside it.
+    assert REVISIONS[-1] in {r.revision for r in script.iterate_revisions(heads[0], BEFORE)}
     chain = [script.get_revision(r) for r in REVISIONS]
     assert chain[0].down_revision == BEFORE
     for previous, rev in zip(chain, chain[1:]):
