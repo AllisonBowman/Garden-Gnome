@@ -20,7 +20,12 @@ from app.models.models import (
     SpeciesTrait, SyncState,
 )
 from app.services import fit
-from app.services.toxicity import is_food_crop, never_put_forward, safety_of
+from app.services.reviewed_hazards import (
+    HIGH_POISON_SEVERITY, INVASIVE_IN_US, _key, high_poison_severity, invasive_in_us,
+)
+from app.services.toxicity import (
+    describe, hazard_line, is_food_crop, never_put_forward, safety_of,
+)
 
 #: The crops NC State rates a high-severity poison for people that still
 #: belong on a vegetable bed's list. A new name here is a product decision.
@@ -123,3 +128,59 @@ def test_taro_is_not_a_crop_the_exception_knows_and_is_rated_medium(catalog):
     assert safety.evidence.edibility_conditional
     assert safety.evidence.rating == "medium"
     assert not never_put_forward(safety.toxicity, safety.evidence)
+
+
+# --- the hand-reviewed lists (app/services/reviewed_hazards.py) -----------------
+
+def test_no_reviewed_invasive_or_high_poison_plant_is_offered_outdoors(catalog):
+    offered: set[str] = set()
+    for area in _beds(None):
+        offered |= _candidate_names(catalog, area)
+    bad = {n for n in offered if invasive_in_us(n) or high_poison_severity(n)}
+    assert not bad
+    assert len(offered) > 500, "the lists take off a few plants, not the catalog"
+
+
+def test_every_reviewed_name_is_a_plant_in_the_catalog(catalog):
+    """A misspelt entry would protect nobody and say nothing about it."""
+    names = _species(catalog)
+    assert {k for k in map(_key, names) if k in INVASIVE_IN_US} == set(INVASIVE_IN_US)
+    assert sum(high_poison_severity(n) for n in names) == len(HIGH_POISON_SEVERITY)
+
+
+def test_an_invasive_houseplant_is_ruled_out_of_a_bed_and_not_of_a_room(catalog):
+    umbrella = _species(catalog)["Heptapleurum actinophyllum"]
+    assert umbrella.is_houseplant is True
+    room = GrowingArea(name="room", temp_exposure="indoor")
+    assert fit.never_a_candidate(umbrella)
+    assert fit.never_a_candidate(umbrella, next(_beds(None)))
+    assert not fit.never_a_candidate(umbrella, room)
+    # Poison is no safer indoors.
+    assert fit.never_a_candidate(_species(catalog)["Cycas revoluta"], room)
+
+
+def test_sago_palm_does_not_carry_the_line_mint_does(catalog):
+    names = _species(catalog)
+    line = {n: hazard_line(safety_of(names[n]).toxicity)
+            for n in ("Cycas revoluta", "Convallaria majalis", "Nerium oleander",
+                      "Mentha spicata")}
+    assert line["Mentha spicata"] == "Toxic to pets and people."
+    for n in ("Cycas revoluta", "Convallaria majalis"):
+        assert line[n].startswith("Seriously toxic to cats and dogs"), n
+    assert line["Nerium oleander"].startswith("Seriously toxic to cats, dogs"), line
+    text = describe(safety_of(names["Cycas revoluta"]).toxicity, "Sago Palm")
+    assert text.startswith("⚠️ Seriously toxic to cats and dogs")
+    assert "liver failure" in text and "1-888-426-4435" in text
+    assert "Do not wait for symptoms." in text
+
+
+@pytest.mark.parametrize("name", [
+    "Berberis thunbergii 'Crimson Pygmy'", "Lonicera x heckrottii",
+    "Lonicera ×heckrottii", "Pyrus calleryana 'Bradford'", "Cenchrus alopecuroides"])
+def test_cultivars_hybrids_and_synonyms_meet_the_same_entry(name):
+    assert invasive_in_us(name)
+
+
+def test_a_native_relative_is_not_caught_by_its_genus():
+    for name in ("Lonicera sempervirens", "Wisteria frutescens", "Morus rubra", "", None):
+        assert not invasive_in_us(name)

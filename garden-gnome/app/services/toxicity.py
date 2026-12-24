@@ -79,6 +79,10 @@ POISON_CONTROL = "Poison Control (US 1-800-222-1222)"
 #: And everyone else. No one number serves every country, so the sentence
 #: names the service, after the US number, for a reader who is not in the US.
 LOCAL_POISON_CENTRE = "your local poison center"
+#: Poison Control answers for people. A severe hazard to pets gets the number
+#: that answers for them, with the fee ASPCA states on the same page.
+ANIMAL_POISON_CONTROL = ("ASPCA Animal Poison Control (US 1-888-426-4435; "
+                         "a fee may apply)")
 
 PART_LABELS = {
     "all": "all parts",
@@ -261,6 +265,29 @@ SPECIES_SPECIFIC_RISK: dict[str, Toxicity] = {
     ),
 }
 
+# Plants that can kill a cat or dog, whose stored passages do not say so in
+# words that name a pet, so the list gave sago palm the same line as mint.
+# Read by a person on 2026-12-24; the effects are PlantAdvocate's own
+# summary of the source named, and the sentence says so. A short list on
+# purpose: add a plant only with a veterinary source that was read.
+PET_EMERGENCY: dict[str, Toxicity] = {
+    # ASPCA: "liver damage, liver failure, death".
+    "cycas revoluta": Toxicity(
+        toxic=True, parts=["all"], at_risk=["cats", "dogs"], severity="severe",
+        effect="vomiting, bleeding and liver failure, which can be fatal",
+        summary=["effect"], source="ASPCA, Sago Palm"),
+    # ASPCA: "Drooling, abdominal pain, diarrhea, colic, depression, death".
+    "nerium oleander": Toxicity(
+        toxic=True, parts=["all"], at_risk=["cats", "dogs"], severity="severe",
+        effect="drooling, belly pain and diarrhea, and it can be fatal",
+        summary=["effect"], source="ASPCA, Oleander"),
+    # "potent cardiac glycosides similar to digitalis".
+    "convallaria majalis": Toxicity(
+        toxic=True, parts=["all"], at_risk=["cats", "dogs"], severity="severe",
+        effect="it can affect the heart, as foxglove does", summary=["effect"],
+        source="Fitzgerald 2010, doi:10.1053/j.tcam.2010.09.006"),
+}
+
 # The aroids, which dominate houseplant catalogs. The pattern -- calcium
 # oxalate in every part, to every animal that chews -- is the family's; how
 # bad it is varies by species, and NC State rates them anywhere from low
@@ -288,6 +315,9 @@ def lookup(scientific_name: str) -> Toxicity | None:
         return None
     if name in KNOWN_NUANCE:
         return KNOWN_NUANCE[name]
+    species = " ".join(name.split()[:2])
+    if species in PET_EMERGENCY:
+        return PET_EMERGENCY[species]
     genus = name.split()[0] if name.split() else ""
     if genus in SPECIES_SPECIFIC_RISK:
         return SPECIES_SPECIFIC_RISK[genus]
@@ -822,16 +852,19 @@ def _action(tox: Toxicity, *, animals: bool, people: bool,
     severe = tox.severity == "severe"
     keep = ("Keep trimmings out of reach of pets and children."
             if trimmings else "Keep it out of reach of pets and children.")
+    pets_severe = animals and tox.animal_severity == "severe"
+    pet_call = (f"If you think a pet ate some, contact a vet or {ANIMAL_POISON_CONTROL} "
+                "right away. Do not wait for symptoms.")
     if people:
         call = (f"If you suspect poisoning, call {POISON_CONTROL}"
-                + (f", {LOCAL_POISON_CENTRE} or a vet" if animals
+                + (f", {LOCAL_POISON_CENTRE} or a vet" if animals and not pets_severe
                    else f" or {LOCAL_POISON_CENTRE}")
                 + " right away.")
+        if pets_severe:
+            call = f"{pet_call} For a person, call {POISON_CONTROL} or {LOCAL_POISON_CENTRE}."
         return call if severe and not trimmings else f"{keep} {call}"
     if severe:
-        call = ("If you think a pet ate some, contact a vet right away. "
-                "Do not wait for symptoms.")
-        return f"{keep} {call}" if trimmings else call
+        return f"{keep} {pet_call}" if trimmings else pet_call
     return keep
 
 

@@ -319,7 +319,7 @@ def growing_area_species_fit(
         # The same rule the candidate list applies, so a species left off
         # that list is never called a candidate here.
         candidate=(fit.is_candidate(findings)
-                   and not fit.never_a_candidate(species)),
+                   and not fit.never_a_candidate(species, area)),
         findings=_as_findings(findings),
     )
 

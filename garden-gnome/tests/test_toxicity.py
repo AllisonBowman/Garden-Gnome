@@ -215,8 +215,10 @@ def test_severe_cases_direct_to_a_vet_and_do_not_triage():
     text = tx.describe_for_species("Lilium longiflorum", "Easter Lily", True)
     assert "contact a vet" in text.lower()
     assert "do not wait" in text.lower()
-    # Cats only: nothing recorded about people, so no Poison Control line.
-    assert "Poison Control" not in text
+    # Cats only: nothing recorded about people, so no Poison Control line
+    # (the number for people); the animals' one is there.
+    assert "1-800-222-1222" not in text
+    assert "ASPCA Animal Poison Control" in text
 
 
 # --- it actually reaches the client -----------------------------------------

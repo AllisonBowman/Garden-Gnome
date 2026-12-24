@@ -83,6 +83,11 @@ class Inputs:
     states: dict[str, OwnerState] = field(default_factory=dict)
 
 
+#: How long past the nine-in-ten date a forecast can still be called the
+#: season's first frost or freeze. An engineering default, not a published one.
+FIRST_IS_PAST_DAYS = 30
+
+
 def season_year(d: date) -> int:
     """The season runs 1 July to 30 June; a January freeze belongs to the
     fall that started it."""
@@ -332,7 +337,11 @@ def frost_event(inp: Inputs, etype: str, year: int, *, use_forecast: bool,
     over = _owner_override(owner, title)
     colder = _owner_happened_colder(inp, year, etype)
     seen = None if (owner and owner.status == "not_yet") else _seen(inp, year, etype)
-    hit = _forecast_hit(inp, float(t)) if use_forecast else None
+    # Long after the usual date a cold night is winter, not the "first" one.
+    # A yard we were not watching in the fall (a new user in January) has no
+    # record of the real first, so say it has probably come and gone.
+    past_first = bool(p90 and inp.today > p90 + timedelta(days=FIRST_IS_PAST_DAYS))
+    hit = _forecast_hit(inp, float(t)) if use_forecast and not past_first else None
     if over:
         status, expl = over
     elif colder and not (owner and owner.status == "not_yet"):
