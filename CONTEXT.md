@@ -116,7 +116,10 @@ against it because nothing is known about it — out of a recommendation. A
 Species a source rates a high-severity or fatal poison for people, records as
 a noxious weed, or tags as an invasive species is never put forward, however
 well it fits; the one exception is a table crop whose eaten part is named,
-which is offered with its hazard stated (ADR 0009).
+which is offered with its hazard stated (ADR 0009). Where a record's safety
+passages leave the warning out, a hand-reviewed list supplies it
+(`app/services/reviewed_hazards.py`); an invasive houseplant is still offered
+for an indoor area.
 
 **Reach**:
 What a climber's mature height means. A vine's published height is how far it

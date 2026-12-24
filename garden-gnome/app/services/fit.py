@@ -59,6 +59,7 @@ from app.models.models import (
     TempExposure,
 )
 from app.services.care_facts import length_said, token
+from app.services.reviewed_hazards import high_poison_severity, invasive_in_us
 from app.services.toxicity import (
     cited_authority, is_food_crop, never_put_forward, safety_of,
 )
@@ -531,7 +532,12 @@ def tie_order(species: Species) -> tuple[str, str, int]:
             species.id or 0)
 
 
-def never_a_candidate(species: Species) -> bool:
+def _houseplant_indoors(species: Species, area: Optional[GrowingArea]) -> bool:
+    return (area is not None and species.is_houseplant is True
+            and token(area.temp_exposure) == TempExposure.indoor.value)
+
+
+def never_a_candidate(species: Species, area: Optional[GrowingArea] = None) -> bool:
     """Whether a species is left out of every candidate list, whatever fits.
 
     A Candidate is a recommendation to plant something. A source rating it
@@ -551,7 +557,17 @@ def never_a_candidate(species: Species) -> bool:
     eaten, and every other part of it is highly poisonous. The exception
     holds whatever the bed's goals are, so the list does not change shape
     when a goal is ticked. A noxious weed or an invasive species is never
-    put forward, eaten or not."""
+    put forward, eaten or not.
+
+    Two reviewed lists (reviewed_hazards) add what a record's cited safety
+    passages leave out. A plant on the invasive one is still offered as a
+    houseplant for an indoor `area`: an umbrella tree in a living room
+    escapes nowhere."""
+    name = species.scientific_name
+    if high_poison_severity(name):
+        return True
+    if invasive_in_us(name) and not _houseplant_indoors(species, area):
+        return True
     safety = safety_of(species)
     if safety.evidence.noxious or safety.evidence.invasive:
         return True
@@ -571,7 +587,7 @@ def candidates(species_list: Iterable[Species], area: GrowingArea) -> list[Candi
     """
     scored = []
     for species in species_list:
-        if never_a_candidate(species):
+        if never_a_candidate(species, area):
             continue
         findings = assess(species, area)
         if not is_candidate(findings):

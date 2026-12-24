@@ -1,6 +1,7 @@
 """The seasonal engine without a database (PLAN.md section 7 tests):
 normals semantics, the range rule, day length, events at three fixed dates
 for both landmarks, frost confidence, the forecast night rules and alerts."""
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -352,3 +353,35 @@ def test_alerts_never_say_safe_after():
                                 + [t.text for t in e.tasks])
                 assert "safe after" not in blob.lower()
                 assert "—" not in blob  # no em dashes in owner-facing text
+
+
+# --- a cold night long after the usual date is not the "first" one ----------------
+
+def _cold_forecast(today: date, low: float) -> fcm.Forecast:
+    """The recorded forecast, moved to `today` with every night at `low`."""
+    fc = _fc("arboretum")
+    fc.nights = [replace(n, date=today + timedelta(days=i), low_f=low)
+                 for i, n in enumerate(fc.nights)]
+    fc.second_opinion = None
+    return fc
+
+
+@pytest.mark.parametrize("low", [29.0, 4.0])
+def test_a_january_freeze_is_not_called_the_first_for_a_yard_we_just_met(low):
+    """A new user in January has no fall nights stored. The forecast used to
+    read "First frost forecast tonight" at 4 degrees, on every cold night."""
+    today = date(2027, 1, 15)
+    events = ev.plan_events(_inp(ARBORETUM, today, forecast=_cold_forecast(today, low)))
+    by = _by_type(events, 2026)
+    for etype in ("first_frost", "first_freeze"):
+        assert by[etype].status == "typically_around"
+        assert "forecast" not in by[etype].explained.display.lower()
+        assert "has come by now" in by[etype].explained.display
+
+
+def test_the_first_frost_is_still_forecast_in_season_and_a_little_late():
+    n = nm.frost_normals(*ARBORETUM)
+    p90 = nm.fall_date(n["fall"]["36"]["p90"], 2026)
+    for today in (p90 - timedelta(days=10), p90 + timedelta(days=ev.FIRST_IS_PAST_DAYS)):
+        events = ev.plan_events(_inp(ARBORETUM, today, forecast=_cold_forecast(today, 33.0)))
+        assert _by_type(events, 2026)["first_frost"].status == "forecast", today
